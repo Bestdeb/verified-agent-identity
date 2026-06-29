@@ -3,6 +3,7 @@ const { DID, Id } = require("@iden3/js-iden3-core");
 const { v7: uuid } = require("uuid");
 const { parse } = require("shell-quote");
 const { execFileSync } = require("child_process");
+const { getInitializedRuntime } = require("./bootstrap");
 
 /**
  * Removes the "0x" prefix from a hexadecimal string if it exists
@@ -165,6 +166,51 @@ function sendDirectMessage(target, message, formatterFn) {
   ]);
 }
 
+/**
+ * Resolves a DID entry from storage — uses the specified DID or falls back to the default.
+ * Throws if no entry is found.
+ */
+async function resolveDidEntry(didOverride) {
+  const { didsStorage } = await getInitializedRuntime();
+  const entry = didOverride
+    ? await didsStorage.find(didOverride)
+    : await didsStorage.getDefault();
+
+  if (!entry) {
+    const errorMsg = didOverride
+      ? `No DID ${didOverride} found`
+      : "No default DID found. Create one with createNewEthereumIdentity.js";
+    throw new Error(errorMsg);
+  }
+
+  return entry;
+}
+
+/**
+ * Validates that all required arguments are present.
+ * Throws with a usage message if any are missing.
+ */
+function requireArgs(args, requiredKeys, usage) {
+  const missing = requiredKeys.filter((key) => !args[key]);
+  if (missing.length > 0) {
+    const message = usage
+      ? `Missing required argument(s): ${missing.join(", ")}\nUsage: ${usage}`
+      : `Missing required argument(s): ${missing.join(", ")}`;
+    throw new Error(message);
+  }
+}
+
+/**
+ * Wraps a script's main function with standard error handling.
+ * Catches errors, formats them, and exits with code 1.
+ */
+function runScript(mainFn) {
+  mainFn().catch((error) => {
+    console.error(formatError(error));
+    process.exit(1);
+  });
+}
+
 module.exports = {
   normalizeKey,
   addHexPrefix,
@@ -178,4 +224,7 @@ module.exports = {
   urlFormating,
   codeFormating,
   sendDirectMessage,
+  resolveDidEntry,
+  requireArgs,
+  runScript,
 };
