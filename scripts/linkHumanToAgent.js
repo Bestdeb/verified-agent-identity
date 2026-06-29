@@ -3,10 +3,12 @@ const { CircuitId } = require("@0xpolygonid/js-sdk");
 const {
   buildEthereumAddressFromDid,
   parseArgs,
+  requireArgs,
   sendDirectMessage,
   urlFormating,
   outputSuccess,
-  formatError,
+  resolveDidEntry,
+  runScript,
 } = require("./shared/utils");
 const { computeAttestationHash } = require("./shared/attestation");
 const { getInitializedRuntime } = require("./shared/bootstrap");
@@ -86,18 +88,8 @@ function createAuthRequestMessage(jws, recipientDid) {
  * @returns {Promise<string>} The wallet URL the human must open to complete verification.
  */
 async function createPairing(challenge, didOverride) {
-  const { kms, didsStorage } = await getInitializedRuntime();
-
-  const entry = didOverride
-    ? await didsStorage.find(didOverride)
-    : await didsStorage.getDefault();
-
-  if (!entry) {
-    const errorMsg = didOverride
-      ? `No DID ${didOverride} found`
-      : "No default DID found";
-    throw new Error(errorMsg);
-  }
+  const { kms } = await getInitializedRuntime();
+  const entry = await resolveDidEntry(didOverride);
 
   const recipientDid = entry.did;
   const signedChallenge = await signChallenge(challenge, entry, kms);
@@ -106,36 +98,25 @@ async function createPairing(challenge, didOverride) {
 }
 
 async function main() {
-  try {
-    const args = parseArgs();
+  const args = parseArgs();
+  requireArgs(
+    args,
+    ["challenge", "to"],
+    "node linkHumanToAgent.js --to <sender> --challenge <json> [--did <did>]",
+  );
 
-    if (!args.challenge || !args.to) {
-      console.error(
-        JSON.stringify({
-          success: false,
-          error:
-            "Invalid arguments. Usage: node linkHumanToAgent.js --to <sender> --challenge <json> [--did <did>]",
-        }),
-      );
-      process.exit(1);
-    }
+  const challenge = JSON.parse(args.challenge);
+  const url = await createPairing(challenge, args.did);
 
-    const challenge = JSON.parse(args.challenge);
-    const url = await createPairing(challenge, args.did);
+  sendDirectMessage(args.to, url, (msg) =>
+    urlFormating(verificationMessage, msg),
+  );
 
-    sendDirectMessage(args.to, url, (msg) =>
-      urlFormating(verificationMessage, msg),
-    );
-
-    outputSuccess({ success: true });
-  } catch (error) {
-    console.error(formatError(error));
-    process.exit(1);
-  }
+  outputSuccess({ success: true });
 }
 
 module.exports = { createPairing };
 
 if (require.main === module) {
-  main();
+  runScript(main);
 }
