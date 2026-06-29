@@ -12,14 +12,23 @@ class FileStorage {
   }
 
   async readFile() {
+    let data;
     try {
-      const data = await fs.readFile(this.filePath, "utf-8");
-      return JSON.parse(data);
+      data = await fs.readFile(this.filePath, "utf-8");
     } catch (error) {
       if (error.code === "ENOENT") {
         return [];
       }
-      throw error;
+      throw new Error(
+        `Failed to read storage file ${this.filePath}: ${error.message}`,
+      );
+    }
+    try {
+      return JSON.parse(data);
+    } catch (error) {
+      throw new Error(
+        `Corrupted storage file ${this.filePath}: ${error.message}`,
+      );
     }
   }
 

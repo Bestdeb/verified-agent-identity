@@ -72,11 +72,18 @@ async function main() {
     }
 
     // Save DID to storage
-    await didsStorage.save({
-      did: did.string(),
-      publicKeyHex: signer.publicKey,
-      isDefault: true,
-    });
+    try {
+      await didsStorage.save({
+        did: did.string(),
+        publicKeyHex: signer.publicKey,
+        isDefault: true,
+      });
+    } catch (err) {
+      console.error(
+        `Error: Identity created but failed to save DID to storage: ${err.message}`,
+      );
+      process.exit(1);
+    }
 
     outputSuccess(did.string());
   } catch (error) {
