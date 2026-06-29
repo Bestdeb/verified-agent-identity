@@ -127,6 +127,16 @@ function assertNoShellOperators(field, val) {
   }
 }
 
+const DID_PATTERN = /^did:[a-zA-Z0-9]+:[a-zA-Z0-9:.]+$/;
+
+function validateDid(value) {
+  if (typeof value !== "string" || !DID_PATTERN.test(value)) {
+    throw new Error(
+      "Invalid DID format. Expected format: did:<method>:<identifier>",
+    );
+  }
+}
+
 function sanitizeMessage(value) {
   if (typeof value !== "string" || value.trim() === "") {
     throw new Error("Message must be a non-empty string.");
@@ -178,4 +188,5 @@ module.exports = {
   urlFormating,
   codeFormating,
   sendDirectMessage,
+  validateDid,
 };
