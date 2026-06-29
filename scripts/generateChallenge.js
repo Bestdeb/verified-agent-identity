@@ -1,6 +1,11 @@
-const { randomInt } = require("crypto");
+const { randomBytes } = require("crypto");
 const { getInitializedRuntime } = require("./shared/bootstrap");
-const { parseArgs, formatError, outputSuccess } = require("./shared/utils");
+const {
+  parseArgs,
+  formatError,
+  outputSuccess,
+  validateDid,
+} = require("./shared/utils");
 
 async function main() {
   try {
@@ -12,10 +17,12 @@ async function main() {
       process.exit(1);
     }
 
+    validateDid(args.did);
+
     const { challengeStorage } = await getInitializedRuntime();
 
-    // Generate random challenge
-    const challenge = randomInt(0, 10000000000).toString();
+    // Generate random challenge with 256-bit entropy
+    const challenge = randomBytes(32).toString("hex");
 
     // Save challenge to storage
     await challengeStorage.save(args.did, challenge);
